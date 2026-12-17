@@ -1,7 +1,11 @@
 const API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const TIMEOUT_MS = 60000;
 
-export async function callLLM(prompt, instructions = '') {
+export async function callLLM(
+    prompt,
+    instructions = '',
+    responseFormat = null
+) {
     const apiKey = process.env.GROQ_API_KEY;
     const model = process.env.GROQ_MODEL
         || 'openai/gpt-oss-120b';
@@ -29,7 +33,10 @@ export async function callLLM(prompt, instructions = '') {
                 }
             ],
             temperature: 0.1,
-            max_completion_tokens: 3000
+            max_completion_tokens: 3000,
+            ...(responseFormat
+                ? { response_format: responseFormat }
+                : {})
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS)
     });
