@@ -75,9 +75,17 @@ export function validateReview(rawResponse, files) {
         if (
             typeof comment.suggestion === 'string' &&
             comment.suggestion.trim() &&
-            !comment.suggestion.includes('```')
+            !comment.suggestion.includes('```') &&
+            !/[\r\n]/.test(comment.suggestion)
         ) {
-            validatedComment.suggestion = comment.suggestion;
+            const sourceLine = files
+                .find(file => file.file === comment.file)
+                .lines.find(item => item.line === comment.line);
+
+            const indent = sourceLine.content.match(/^[ \t]*/)[0];
+
+            validatedComment.suggestion =
+                indent + comment.suggestion.trimStart();
         }
 
         comments.push(validatedComment);
