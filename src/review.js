@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { parseDiff, formatDiff } from './diff.js';
+import {
+    parseDiff,
+    formatDiff,
+    getSizeLimitReview
+} from './diff.js';
 import { callLLM } from './llm.js';
 import { validateReview } from './validator.js';
 
@@ -132,4 +136,35 @@ export async function reviewSafely(
     } catch (error) {
         return createFallbackReview(error);
     }
+}
+
+export async function runReview(
+    diff,
+    request = requestReview
+) {
+    const limitReview = getSizeLimitReview(diff);
+
+    if (limitReview) {
+        return limitReview;
+    }
+
+    if (!diff.trim()) {
+        return {
+            summary: 'Нет изменений для автоматического ревью.',
+            comments: []
+        };
+    }
+
+    const files = parseDiff(diff);
+
+    if (!files.some(file => file.lines.some(
+        item => item.line !== null
+    ))) {
+        return {
+            summary: 'Нет строк для автоматического ревью.',
+            comments: []
+        };
+    }
+
+    return await reviewSafely(diff, request);
 }
