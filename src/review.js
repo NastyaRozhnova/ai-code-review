@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseDiff, formatDiff } from './diff.js';
 import { callLLM } from './llm.js';
+import { validateReview } from './validator.js';
 
 const REVIEW_FORMAT = {
     type: 'json_schema',
@@ -86,4 +87,49 @@ export async function requestReview(diff) {
         instructions,
         REVIEW_FORMAT
     );
+}
+
+export function createFallbackReview(error) {
+    let reason = 'Не удалось выполнить запрос к модели';
+
+    if (
+        error?.name === 'TimeoutError' ||
+        error?.name === 'AbortError'
+    ) {
+        reason = 'Превышено время ожидания ответа модели';
+    } else if (error instanceof SyntaxError) {
+        reason = 'Модель вернула невалидный JSON';
+    } else if (
+        error?.message === 'Некорректная структура ответа модели' ||
+        error?.message === 'Некорректная структура комментария'
+    ) {
+        reason = 'Ответ модели не соответствует требуемой структуре';
+    } else if (error?.message === 'API-ключ не задан') {
+        reason = 'Не задан API-ключ';
+    } else if (error?.message === 'Ошибка API: 429') {
+        reason = 'Превышен лимит запросов к API';
+    } else if (error?.message === 'Модель вернула пустой ответ') {
+        reason = 'Модель вернула пустой ответ';
+    } else if (/^Ошибка API: \d{3}$/.test(error?.message ?? '')) {
+        reason = error.message;
+    }
+
+    return {
+        summary: `AI-ревью пропущено: ${reason}.`,
+        comments: []
+    };
+}
+
+export async function reviewSafely(
+    diff,
+    request = requestReview
+) {
+    try {
+        const files = parseDiff(diff);
+        const response = await request(diff);
+
+        return validateReview(response, files);
+    } catch (error) {
+        return createFallbackReview(error);
+    }
 }
