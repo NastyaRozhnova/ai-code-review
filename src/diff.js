@@ -1,5 +1,8 @@
 import { execFileSync } from 'node:child_process';
 
+const MAX_DIFF_LINES = 500;
+const MAX_DIFF_BYTES = 40000;
+
 const excludedPaths = [
     ':(exclude,glob)**/*.lock',
     ':(exclude,glob)**/package-lock.json',
@@ -151,4 +154,24 @@ export function formatDiff(files) {
 
         return `File: ${file.file}\n${lines.join('\n')}`;
     }).join('\n\n');
+}
+
+export function getSizeLimitReview(diff) {
+    const lineCount = diff === ''
+        ? 0
+        : diff.replace(/\n$/, '').split('\n').length;
+
+    const byteCount = Buffer.byteLength(diff, 'utf8');
+
+    if (
+        lineCount > MAX_DIFF_LINES ||
+        byteCount > MAX_DIFF_BYTES
+    ) {
+        return {
+            summary: `PR слишком большой для автоматического ревью (${lineCount} строк, ${byteCount} байт), review пропущен.`,
+            comments: []
+        };
+    }
+
+    return null;
 }
