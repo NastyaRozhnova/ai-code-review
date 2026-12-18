@@ -1,3 +1,5 @@
+import { createReview } from './github.js';
+
 const FENCE = '```';
 
 export function buildCommentBody(comment) {
@@ -30,4 +32,32 @@ export function buildReviewPayload(review, commitId) {
         body: buildReviewBody(review),
         comments: buildReviewComments(review.comments)
     };
+}
+
+export function buildFallbackPayload(review, commitId) {
+    return {
+        commit_id: commitId,
+        event: 'COMMENT',
+        body: buildReviewBody(review) +
+            '\n\nСтрочные комментарии не опубликованы: GitHub отклонил часть из них (HTTP 422).',
+        comments: []
+    };
+}
+
+export async function publishReviewSafely(
+    context,
+    review,
+    request = createReview
+) {
+    const payload = buildReviewPayload(review, context.commitId);
+    const result = await request(context, payload);
+
+    if (result.ok || result.status !== 422) {
+        return { ...result, fallback: false };
+    }
+
+    const fallbackPayload = buildFallbackPayload(review, context.commitId);
+    const fallbackResult = await request(context, fallbackPayload);
+
+    return { ...fallbackResult, fallback: true };
 }

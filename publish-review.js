@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { buildReviewPayload } from './src/publish.js';
-import { createReview } from './src/github.js';
+import { publishReviewSafely } from './src/publish.js';
 
 async function main() {
     const reviewPath = process.argv[2];
@@ -15,16 +14,26 @@ async function main() {
         return;
     }
 
-    const review = JSON.parse(readFileSync(reviewPath, 'utf8'));
-    const payload = buildReviewPayload(review, commitId);
+    let review;
 
-    const result = await createReview(
-        { owner, repo, pullNumber, token },
-        payload
+    try {
+        review = JSON.parse(readFileSync(reviewPath, 'utf8'));
+    } catch {
+        console.error('Не удалось прочитать или разобрать review.json.');
+        return;
+    }
+
+    const result = await publishReviewSafely(
+        { owner, repo, pullNumber, commitId, token },
+        review
     );
 
     if (result.ok) {
-        console.log(`Review опубликован (HTTP ${result.status}).`);
+        console.log(
+            result.fallback
+                ? `Review опубликован без строчных комментариев после ошибки 422 (HTTP ${result.status}).`
+                : `Review опубликован (HTTP ${result.status}).`
+        );
     } else {
         console.error(`Не удалось опубликовать review (HTTP ${result.status}): ${result.body}`);
     }
