@@ -5,7 +5,9 @@ import {
     buildCommentBody,
     buildReviewComments,
     buildReviewBody,
-    buildReviewPayload
+    buildReviewPayload,
+    buildFallbackPayload,
+    publishReviewSafely
 } from '../src/publish.js';
 
 const comment = {
@@ -75,4 +77,92 @@ test('Payload без комментариев', () => {
 
     assert.deepEqual(payload.comments, []);
     assert.equal(payload.body, 'Нет изменений для автоматического ревью.');
+});
+
+const review = {
+    summary: 'Найдена ошибка',
+    comments: [comment]
+};
+
+const context = {
+    owner: 'owner',
+    repo: 'repo',
+    pullNumber: 1,
+    commitId: 'abc123'
+};
+
+test('Fallback payload без строчных комментариев', () => {
+    const payload = buildFallbackPayload(review, 'abc123');
+
+    assert.deepEqual(payload.comments, []);
+    assert.ok(payload.body.includes('Найдена ошибка'));
+    assert.ok(payload.body.includes('HTTP 422'));
+});
+
+test('Успешная публикация без повторного запроса', async () => {
+    let calls = 0;
+
+    const result = await publishReviewSafely(
+        context,
+        review,
+        async () => {
+            calls++;
+            return { ok: true, status: 200, body: '' };
+        }
+    );
+
+    assert.equal(calls, 1);
+    assert.equal(result.ok, true);
+    assert.equal(result.fallback, false);
+});
+
+test('При HTTP 422 выполняется повторная отправка без комментариев', async () => {
+    const requests = [];
+
+    const result = await publishReviewSafely(
+        context,
+        review,
+        async (ctx, payload) => {
+            requests.push(payload);
+
+            return requests.length === 1
+                ? { ok: false, status: 422, body: 'Unprocessable Entity' }
+                : { ok: true, status: 200, body: '' };
+        }
+    );
+
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0].comments.length, 1);
+    assert.deepEqual(requests[1].comments, []);
+    assert.equal(result.ok, true);
+    assert.equal(result.fallback, true);
+});
+
+test('Ошибка, отличная от 422, не вызывает повторную отправку', async () => {
+    let calls = 0;
+
+    const result = await publishReviewSafely(
+        context,
+        review,
+        async () => {
+            calls++;
+            return { ok: false, status: 403, body: 'Forbidden' };
+        }
+    );
+
+    assert.equal(calls, 1);
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 403);
+    assert.equal(result.fallback, false);
+});
+
+test('Сетевая ошибка не приводит к падению publishReviewSafely', async () => {
+    const result = await publishReviewSafely(
+        context,
+        review,
+        async () => ({ ok: false, status: 0, body: 'fetch failed' })
+    );
+
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 0);
 });
