@@ -1,0 +1,12 @@
+{
+  "name": "ai-code-review",
+  "version": "1.0.0",
+  "description": "AI code review bot integrated with GitHub Actions",
+  "type": "module",
+  "main": "review.js",
+  "scripts": {
+    "test": "node --test",
+    "review": "node review.js"
+  },
+  "private": true
+}

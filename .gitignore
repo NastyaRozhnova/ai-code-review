@@ -155,3 +155,10 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# AI code review temporary files
+diff.txt
+review.json
+
+# macOS system files
+.DS_Store
