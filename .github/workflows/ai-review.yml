@@ -25,17 +25,11 @@ jobs:
       - name: Get PR diff
         run: node get-diff.js "origin/${{ github.event.pull_request.base.ref }}" "${{ github.event.pull_request.head.sha }}" > diff.txt
 
-      - name: Show diff (debug)
-        run: cat diff.txt
-
       - name: Run AI review
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: node review.js diff.txt > review.json
 
-      - name: Show review (debug)
-        run: cat review.json
-        
       - name: Publish review
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
