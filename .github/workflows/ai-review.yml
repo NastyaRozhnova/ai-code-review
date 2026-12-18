@@ -26,3 +26,11 @@ jobs:
 
       - name: Show diff (debug)
         run: cat diff.txt
+
+      - name: Run AI review
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: node review.js diff.txt > review.json
+
+      - name: Show review (debug)
+        run: cat review.json
