@@ -1,4 +1,4 @@
-const STRIPE_SECRET_KEY = 'sk_live_•••••••••••••••••••••••••••';
+const STRIPE_SECRET_KEY = 'f7d3a9c1e8b24f6a9d0c5e7b1a3f9c82';
 
 export async function getOrderById(db, orderId) {
     const query = 'SELECT * FROM orders WHERE id = ' + orderId;
